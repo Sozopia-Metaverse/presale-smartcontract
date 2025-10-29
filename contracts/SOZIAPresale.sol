@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: UNLICENSED
 pragma solidity ^0.8.28;
 
-import "@openzeppelin/contracts-upgradeable/token/ERC20/ERC20Upgradeable.sol";
+import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts-upgradeable/access/OwnableUpgradeable.sol";
 import "@openzeppelin/contracts-upgradeable/utils/ReentrancyGuardUpgradeable.sol";
 import "@openzeppelin/contracts-upgradeable/proxy/utils/Initializable.sol";
@@ -27,13 +28,16 @@ contract TokenPresale is
     PausableUpgradeable
 {
 
-    ERC20Upgradeable public token;
+    using SafeERC20 for IERC20;
+
+    IERC20 public token;
     address payable private treasury;
     AggregatorV3Interface public ethDataFeed;
     uint256 public minPurchase;
     uint256 public maxPurchase;
     bool public presaleEnded;
     bool public claimReleased;
+    uint256 public referrerBonusPercentage;
 
     mapping(address => bool) public whitelistedTokens;
 
@@ -60,6 +64,7 @@ contract TokenPresale is
         uint256 endTime;
         uint256 amountRaised;
         bool isActive;
+        uint256 referrerBonusAmount;
     }
 
     uint256 public currentStageId; // Returns the ongoing stage ID
@@ -97,7 +102,7 @@ contract TokenPresale is
         address _ethPriceFeed,
         uint256 _vestingPercentage
     ) public initializer {
-        __Ownable_init();
+        __Ownable_init(msg.sender);
         __ReentrancyGuard_init();
         __Pausable_init();
 
@@ -144,7 +149,7 @@ contract TokenPresale is
 
     function updateTokenAddress(address newTokenAddress) external onlyOwner {
         require(newTokenAddress != address(0), "Invalid token address");
-        token = IERC20Upgradeable(newTokenAddress);
+        token = IERC20(newTokenAddress);
         emit TokenAddressupdated(newTokenAddress);
     }
 
@@ -262,7 +267,7 @@ contract TokenPresale is
         contributions[msg.sender][tokenAddress] += usdAmount;
 
         // Transfer before state changes
-        ERC20Upgradeable(tokenAddress).safeTransferFrom(
+        IERC20(tokenAddress).safeTransferFrom(
             msg.sender,
             treasury,
             usdAmount
@@ -415,10 +420,26 @@ contract TokenPresale is
             treasury.transfer(balance);
             emit AccidentalTokenWithdrawn(treasury, address(0), balance);
         } else {
-            IERC20Upgradeable tokenContract = IERC20Upgradeable(tokenAddress);
+            IERC20 tokenContract = IERC20(tokenAddress);
             uint256 balance = tokenContract.balanceOf(address(this));
             tokenContract.safeTransfer(treasury, balance);
             emit AccidentalTokenWithdrawn(treasury, tokenAddress, balance);
         }
     }
+
+    event StageStarted(uint256 indexed stageId, uint256 tokenAllocation, uint256 rate);
+    event TokenAddressupdated(address newTokenAddress);
+    event TreasuryUpdated(address newTreasury);
+    event PresalePaused();
+    event PresaleResumed();
+    event VestingParametersUpdated(uint256 vestingDuration, uint256 cliffDuration);
+    event StageParameterUpdated(uint256 tokensAllocated, uint256 rate);
+    event MinMaxPurchaseUpdated(uint256 minPurchase, uint256 maxPurchase);
+    event VestingPercentageUpdated(uint256 vestingPercentage);
+    event TokenDelisted(address tokenAddress);
+    event StageFinalized(uint256 indexed stageId);
+    event PresaleFinalized(uint256 timestamp);
+    event ClaimReleased();
+    event TokensClaimed(address indexed user, uint256 amount);
+    event AccidentalTokenWithdrawn(address indexed treasury, address indexed token, uint256 amount);
 }

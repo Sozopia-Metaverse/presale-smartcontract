@@ -5,12 +5,11 @@ pragma solidity ^0.8.28;
 import "@openzeppelin/contracts/access/Ownable.sol";
 import "@openzeppelin/contracts/utils/Pausable.sol";
 import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
+import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
-import "@openzeppelin/contracts/utils/math/Math.sol";
 
-contract SOZIAStakepool is ReentrancyGuard, Ownable, Pausable {
+contract SOZIAStakepool is ReentrancyGuard, Ownable(msg.sender), Pausable {
     using SafeERC20 for IERC20;
-    using SafeMath for uint256;
     /// @dev Modifiers
     modifier stakeEnabled() {
         require(stakeOn == true, "Staking is paused !");
